@@ -11,7 +11,7 @@ const server=http.createServer((req,res)=>{
   fs.readFile(f,(e,d)=>{
     if(e){res.writeHead(404);return res.end('Not found')}
     res.writeHead(200,{'Content-Type':TYPES[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});
-    res.end(d);
+    res.end(f.endsWith('index.html')?d.toString().replace('<head>','<head><script src="/auth.js"></script>'):d);
   });
 });
 
