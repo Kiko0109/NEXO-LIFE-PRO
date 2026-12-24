@@ -1,0 +1,9 @@
+const http=require('http'),fs=require('fs'),path=require('path'),WebSocket=require('ws');
+const PORT=process.env.PORT||8080,ROOT=path.join(__dirname,'public');let players=new Map();
+const server=http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split('?')[0]);if(p==='/')p='/index.html';let f=path.join(ROOT,p);if(!f.startsWith(ROOT)){res.writeHead(403);return res.end()}fs.readFile(f,(e,d)=>{if(e){res.writeHead(404);return res.end('Not found')}res.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream','Cache-Control':'no-store'});res.end(d)})});
+const wss=new WebSocket.Server({server,path:'/ws'});
+function broadcast(data,except){let s=JSON.stringify(data);for(const c of wss.clients)if(c!==except&&c.readyState===WebSocket.OPEN)c.send(s)}
+wss.on('connection',ws=>{let player=null;ws.on('message',raw=>{if(raw.length>2048)return;let m;try{m=JSON.parse(raw)}catch{return}if(m.type==='join'){let id=String(m.id||Math.random()).slice(0,40);player={id,name:String(m.name||'Jugador').slice(0,20),x:Number(m.x)||0,z:Number(m.z)||0};players.set(id,{...player,ws});ws.send(JSON.stringify({type:'welcome',count:players.size,players:[...players.values()].map(({ws,...p})=>p)}));broadcast({type:'state',players:[...players.values()].map(({ws,...p})=>p)});return}
+if(!player)return;if(m.type==='move'){player.x=Math.max(-125,Math.min(125,Number(m.x)||0));player.z=Math.max(-125,Math.min(125,Number(m.z)||0));players.set(player.id,{...player,ws});broadcast({type:'state',players:[...players.values()].map(({ws,...p})=>p)})}
+if(m.type==='chat'){let text=String(m.text||'').slice(0,180);if(text)broadcast({type:'chat',name:player.name,text})}});ws.on('close',()=>{if(player){players.delete(player.id);broadcast({type:'state',players:[...players.values()].map(({ws,...p})=>p)})}})});
+server.listen(PORT,()=>console.log('NEXO LIFE PRO server listening on '+PORT));
